@@ -27,6 +27,8 @@ app.use(cors({ origin: '*' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(express.static(__dirname));
+// Cấp quyền phục vụ các file tĩnh trong thư mục 'images'
+app.use('/images', express.static('images'));
 
 // Wrapper xử lý Async an toàn, tự động chuyển giao lỗi cho Error Middleware
 const asyncHandler = (fn) => (req, res, next) => {
@@ -311,7 +313,7 @@ app.get('/api/bookings', asyncHandler(async (req, res) => {
 
   let list = memoryBookings;
   if (conditions.length > 0) {
-    list = list.filter(b => 
+    list = list.filter(b =>
       (customerPhone && b.customerPhone === customerPhone.trim()) ||
       (customerEmail && b.customerEmail === customerEmail.trim().toLowerCase())
     );
