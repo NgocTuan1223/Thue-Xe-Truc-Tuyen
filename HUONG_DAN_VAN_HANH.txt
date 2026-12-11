@@ -1,0 +1,535 @@
+=====================================================================
+        HƯỚNG DẪN VẬN HÀNH CHI TIẾT - WEB THUÊ XE MÁY "MOTOGO"
+=====================================================================
+
+Công nghệ: Node.js + Express (Backend) | MongoDB + Mongoose (Database)
+           HTML + CSS + JavaScript thuần (Frontend)
+Cổng chạy: http://localhost:5000
+Database : mongodb://127.0.0.1:27017/thue_xe_db
+
+
+=====================================================================
+PHẦN 1. CẤU TRÚC THƯ MỤC & VAI TRÒ TỪNG FILE
+=====================================================================
+
+Thuê Xe Trực Tuyến/
+│
+├── server.js        -> [BACKEND] Máy chủ Express: chứa toàn bộ API + trả về các trang HTML
+├── database.js      -> [BACKEND] Kết nối MongoDB + định nghĩa 4 bảng (Schema/Model)
+├── package.json     -> Danh sách thư viện (express, mongoose, cors)
+│
+├── index.html       -> [FRONTEND] Trang chủ khách thuê xe (danh sách xe, đặt xe, đơn của tôi)
+├── login.html       -> [FRONTEND] Trang Đăng nhập / Đăng ký
+├── owner.html       -> [FRONTEND] Trang quản lý của Chủ xe (xe, dịch vụ, duyệt đơn)
+├── dich-vu.html     -> [FRONTEND] Trang giới thiệu các dịch vụ
+│
+├── js/
+│   ├── auth.js      -> Xử lý logic cho login.html
+│   ├── script.js    -> Xử lý logic cho index.html
+│   ├── owner.js     -> Xử lý logic cho owner.html
+│   └── dich-vu.js   -> Xử lý logic cho dich-vu.html
+│
+└── css/
+    ├── style.css    -> CSS chung (dùng cho TẤT CẢ các trang)
+    ├── auth.css     -> CSS riêng cho login.html
+    └── owner.css    -> CSS riêng cho owner.html
+
+
+=====================================================================
+PHẦN 2. SƠ ĐỒ LIÊN KẾT GIỮA CÁC FILE
+=====================================================================
+
+2.1. Liên kết HTML  ->  CSS  ->  JS
+---------------------------------------------------------------------
+ Trang HTML      | File CSS sử dụng           | File JS sử dụng
+---------------------------------------------------------------------
+ index.html      | css/style.css              | js/script.js
+ login.html      | css/style.css + auth.css   | js/auth.js
+ owner.html      | css/style.css + owner.css  | js/owner.js
+ dich-vu.html    | css/style.css              | js/dich-vu.js
+---------------------------------------------------------------------
+
+2.2. Liên kết Backend
+---------------------------------------------------------------------
+ server.js  --require('./database')-->  database.js
+   server.js lấy từ database.js: db, User, Bike, Booking, Service,
+   connectDatabase, memoryUsers, memoryBookings, mongoose
+
+ database.js --mongoose.connect()--> MongoDB (thue_xe_db)
+
+2.3. Liên kết Frontend <-> Backend (qua fetch API)
+---------------------------------------------------------------------
+ js/auth.js     --> POST /api/auth/register , POST /api/auth/login
+ js/script.js   --> GET /api/bikes, GET /api/services?ownerEmail=...
+                    POST /api/bookings, GET /api/bookings?customerPhone=&customerEmail=
+                    PUT /api/bookings/:id/status (khách hủy đơn)
+ js/owner.js    --> GET/POST /api/bikes, PUT /api/bikes/:id/status
+                    GET /api/bookings, PUT /api/bookings/:id/status (duyệt/hoàn tất)
+                    GET/POST/PUT/DELETE /api/services
+ js/dich-vu.js  --> GET /api/services
+
+2.4. Liên kết điều hướng giữa các trang
+---------------------------------------------------------------------
+ index.html    --nút "Đăng nhập"-->        login.html
+ index.html    --menu "Dịch vụ"-->         dich-vu.html
+ dich-vu.html  --menu/logo-->              index.html, login.html
+ login.html    --đăng nhập Khách-->        index.html
+ login.html    --đăng nhập Chủ xe-->       owner.html
+ owner.html    --nút "Xem giao diện khách"--> index.html
+ owner.html    --Đăng xuất / chưa login--> login.html
+
+2.5. Sơ đồ tổng thể
+---------------------------------------------------------------------
+
+   [Trình duyệt]
+        │
+        │  login.html + auth.js
+        │  index.html + script.js
+        │  owner.html + owner.js
+        │  dich-vu.html + dich-vu.js
+        │
+        ▼  fetch('/api/...')   (JSON)
+   [server.js]  (Express - cổng 5000)
+        │
+        ▼  require('./database')
+   [database.js]  (Mongoose Models)
+        │
+        ▼  mongoose.connect
+   [MongoDB: thue_xe_db]
+        ├── USES      (tài khoản)
+        ├── bikes     (xe máy)
+        ├── bookings  (đơn thuê)
+        └── services  (dịch vụ)
+
+   [localStorage trình duyệt]  <-- lưu phiên đăng nhập (motogo_user)
+
+
+=====================================================================
+PHẦN 3. LUỒNG ĐĂNG KÝ - ĐI QUA ĐÂU & LƯU VÀO ĐÂU
+=====================================================================
+
+BƯỚC 1: Người dùng mở login.html
+   - Trình duyệt tải css/style.css, css/auth.css, js/auth.js
+   - auth.js chạy initAuth():
+        cacheDOMElements()   -> lấy các ô input, nút bấm
+        bindEventListeners() -> gắn sự kiện click/submit
+        setRole('customer')  -> mặc định vai trò "Khách hàng"
+
+BƯỚC 2: Người dùng chọn vai trò + tab "Đăng ký"
+   - setRole('owner' | 'customer') : đổi banner, đổi chữ nút,
+     nếu là Chủ xe thì hiện thêm ô: Tên cửa hàng, Số lượng xe, Địa chỉ
+   - switchTab('register') : hiện form đăng ký
+
+BƯỚC 3: Bấm nút đăng ký -> hàm handleRegisterSubmit() (js/auth.js)
+   - Kiểm tra dữ liệu nhập (họ tên, SĐT, email, mật khẩu)
+   - Gọi callAuthApi('/register', {name, phone, email, password, role,
+                                   shopName, fleetSize, address})
+
+BƯỚC 4: callAuthApi() gửi request
+   - Lần lượt thử các địa chỉ:
+        /api/auth/register
+        http://localhost:5000/api/auth/register
+        http://127.0.0.1:5000/api/auth/register
+   - Nếu KHÔNG gọi được server -> handleLocalFallback()
+     (lưu tạm vào localStorage key "motogo_users_db")
+
+BƯỚC 5: server.js nhận  POST /api/auth/register
+   - Kiểm tra thiếu trường -> trả lỗi 400
+   - Chuẩn hóa email (chữ thường), SĐT (bỏ khoảng trắng)
+   - Tìm trùng: User.findOne({ $or: [{email}, {phone}] })
+        -> nếu trùng: trả lỗi 409 "Email/SĐT đã được đăng ký"
+   - Tạo tài khoản: User.create(userData)
+
+BƯỚC 6: database.js -> Model "User" -> LƯU VÀO MONGODB
+   ┌───────────────────────────────────────────────────┐
+   │  Database  : thue_xe_db                           │
+   │  Collection: USES                                 │
+   │  Các trường: name, phone, email, password, role,  │
+   │              shopName, fleetSize, address,        │
+   │              createdAt, updatedAt                 │
+   └───────────────────────────────────────────────────┘
+   * Nếu MongoDB chưa chạy -> lưu tạm vào mảng memoryUsers (RAM server,
+     mất khi tắt server)
+
+BƯỚC 7: Server trả về JSON { success, message, user } (KHÔNG có password)
+
+BƯỚC 8: auth.js nhận kết quả
+   - saveUserSession(user) -> lưu vào localStorage của trình duyệt:
+        localStorage["motogo_user"]  = thông tin user (JSON)
+        localStorage["currentUser"]  = thông tin user (JSON)
+   - Chuyển trang:
+        role = "customer" -> index.html
+        role = "owner"    -> owner.html
+
+
+=====================================================================
+PHẦN 4. LUỒNG ĐĂNG NHẬP - ĐI QUA ĐÂU & LƯU VÀO ĐÂU
+=====================================================================
+
+  login.html (form đăng nhập)
+      │  nhập Email/SĐT + Mật khẩu, chọn vai trò
+      ▼
+  js/auth.js -> handleLoginSubmit()
+      │  callAuthApi('/login', { identifier, password, role })
+      ▼
+  server.js -> POST /api/auth/login
+      │  1. Thiếu dữ liệu           -> lỗi 400
+      │  2. User.findOne({$or:[{email},{phone}]}) trong collection USES
+      │  3. Không tìm thấy          -> lỗi 404 (needRegister: true)
+      │                                => auth.js tự chuyển sang tab Đăng ký
+      │  4. Sai vai trò (role)      -> lỗi 403
+      │  5. Sai mật khẩu            -> lỗi 401
+      │  6. Đúng hết                -> 200 + trả về thông tin user
+      ▼
+  js/auth.js
+      │  saveUserSession(user)
+      │     -> localStorage["motogo_user"], localStorage["currentUser"]
+      ▼
+  Chuyển trang: customer -> index.html | owner -> owner.html
+
+  TÓM TẮT NƠI LƯU:
+  ┌───────────────────────────┬──────────────────────────────────────┐
+  │ Dữ liệu                   │ Lưu ở đâu                            │
+  ├───────────────────────────┼──────────────────────────────────────┤
+  │ Tài khoản (đăng ký)       │ MongoDB -> thue_xe_db -> USES        │
+  │ Phiên đăng nhập hiện tại  │ localStorage: motogo_user,currentUser│
+  │ Dự phòng khi mất server   │ localStorage: motogo_users_db        │
+  │ Dự phòng khi mất MongoDB  │ memoryUsers (RAM của server.js)      │
+  └───────────────────────────┴──────────────────────────────────────┘
+
+
+=====================================================================
+PHẦN 4B. CHI TIẾT KỸ THUẬT ĐĂNG NHẬP & ĐĂNG KÝ
+=====================================================================
+
+---------------------------------------------------------------------
+4B.1. CÁC FILE THAM GIA
+---------------------------------------------------------------------
+ login.html     -> Giao diện: chọn vai trò, 2 tab, 2 form
+ css/auth.css   -> Giao diện riêng trang đăng nhập (form, tab, thông báo)
+ js/auth.js     -> Toàn bộ logic phía trình duyệt
+ server.js      -> API /api/auth/register và /api/auth/login (dòng 64-200)
+ database.js    -> userSchema + Model User -> collection "USES" (dòng 44-56)
+
+---------------------------------------------------------------------
+4B.2. CÁC THÀNH PHẦN TRONG login.html (id dùng trong auth.js)
+---------------------------------------------------------------------
+ Chọn vai trò:
+   .role-btn  (data-role="customer" | "owner")
+ Chuyển tab:
+   .auth-tab  (data-tab="login" | "register")
+ Ô thông báo lỗi/thành công:
+   #auth-message
+ Banner bên trái (đổi theo vai trò):
+   #banner-tag, #banner-title, #banner-desc, #banner-benefits
+
+ FORM ĐĂNG NHẬP  (#login-form):
+   #login-identifier   -> Email HOẶC Số điện thoại
+   #login-password     -> Mật khẩu
+   #btn-submit-login   -> Nút Đăng nhập
+   #fill-demo-customer -> Điền nhanh tài khoản demo khách (khachhang@gmail.com / 123456)
+   #fill-demo-owner    -> Điền nhanh tài khoản demo chủ xe (chuxe@gmail.com / 123456)
+   .toggle-pwd         -> Nút con mắt ẩn/hiện mật khẩu
+
+ FORM ĐĂNG KÝ  (#register-form):
+   #reg-name           -> Họ tên            (bắt buộc)
+   #reg-phone          -> Số điện thoại     (bắt buộc)
+   #reg-email          -> Email             (bắt buộc)
+   #reg-password       -> Mật khẩu          (bắt buộc, >= 6 ký tự)
+   #owner-extra-fields -> Nhóm chỉ hiện khi chọn Chủ xe:
+       #reg-shop-name  -> Tên cửa hàng
+       #reg-fleet-size -> Số lượng xe (select)
+       #reg-address    -> Địa chỉ cửa hàng
+   #btn-submit-register -> Nút Đăng ký
+
+---------------------------------------------------------------------
+4B.3. CẤU TRÚC CODE TRONG js/auth.js
+---------------------------------------------------------------------
+ AUTH_CONFIG       : cấu hình
+     apiCandidates        = ['/api/auth', 'http://localhost:5000/api/auth',
+                             'http://127.0.0.1:5000/api/auth']
+     localStorageUsersKey = 'motogo_users_db'   (dự phòng)
+     sessionUserKeys      = ['motogo_user', 'currentUser']  (phiên)
+     requestTimeoutMs     = 5000  (quá 5 giây -> thử địa chỉ khác)
+
+ ROLE_DEFINITIONS  : nội dung hiển thị cho từng vai trò
+     customer -> redirectUrl "index.html", nút "Đăng nhập với tư cách Khách hàng"
+     owner    -> redirectUrl "owner.html", nút "Đăng nhập Quản lý Cửa hàng"
+
+ AuthState         : trạng thái trang
+     currentRole ('customer'/'owner'), currentTab ('login'/'register'),
+     isLoading (chặn bấm nút nhiều lần)
+
+ Các hàm chính:
+ ┌──────────────────────┬─────────────────────────────────────────────┐
+ │ initAuth()           │ Khởi động trang: cache DOM, gắn sự kiện,    │
+ │                      │ mặc định vai trò customer                   │
+ │ cacheDOMElements()   │ Lấy tất cả phần tử theo id lưu vào DOM{}    │
+ │ bindEventListeners() │ Gắn click vai trò, tab, ẩn/hiện mật khẩu,   │
+ │                      │ nút demo, submit 2 form                     │
+ │ setRole(role)        │ Đổi vai trò: banner, chữ nút, ẩn/hiện ô     │
+ │                      │ dành cho chủ xe                             │
+ │ switchTab(tab)       │ Đổi giữa form Đăng nhập / Đăng ký           │
+ │ handleLoginSubmit()  │ Xử lý khi bấm Đăng nhập                     │
+ │ handleRegisterSubmit │ Xử lý khi bấm Đăng ký                       │
+ │ callAuthApi()        │ Gửi fetch POST lên server (thử 3 địa chỉ)   │
+ │ handleLocalFallback()│ Server tắt -> xử lý bằng localStorage       │
+ │ saveUserSession(user)│ Lưu user vào localStorage (phiên đăng nhập) │
+ │ showMessage()        │ Hiện thông báo (error/success/info)         │
+ │ setButtonLoading()   │ Đổi nút thành "Đang xử lý..." + vòng xoay   │
+ └──────────────────────┴─────────────────────────────────────────────┘
+
+---------------------------------------------------------------------
+4B.4. CHI TIẾT XỬ LÝ ĐĂNG KÝ  (handleRegisterSubmit)
+---------------------------------------------------------------------
+ [Trình duyệt - auth.js]
+  1. e.preventDefault()           -> không cho form tải lại trang
+  2. Nếu đang isLoading -> dừng   (chống bấm 2 lần)
+  3. Lấy giá trị: name, phone, email, password (đã .trim())
+  4. Kiểm tra:
+       - Thiếu 1 trong 4 trường -> "Vui lòng điền đầy đủ các trường thông tin bắt buộc!"
+       - password < 6 ký tự     -> "Mật khẩu bảo mật phải có ít nhất 6 ký tự!"
+  5. Tạo payload:
+       { name, phone, email, password, role }
+       Nếu là owner thêm:
+         shopName  (để trống -> "Nhà xe <tên>")
+         fleetSize (mặc định "1-5")
+         address   (để trống -> "Hà Nội")
+  6. Nút chuyển thành "Đang tạo tài khoản & lưu vào MongoDB mục USES..."
+  7. Gọi callAuthApi('/register', payload)
+
+ [Server - server.js : POST /api/auth/register]
+  8. Thiếu name/phone/email/password/role -> 400
+  9. email -> trim + chữ thường ; phone -> trim
+ 10. Kiểm tra trùng trong USES:
+       User.findOne({ $or: [{ email }, { phone }] })
+       Trùng -> 409 "Email/Số điện thoại này đã được đăng ký cho một
+                     tài khoản (Khách thuê xe/Người cho thuê xe)..."
+ 11. Tạo userData. Với customer: shopName, fleetSize, address = null
+ 12. User.create(userData) -> ghi vào MongoDB collection USES
+     (console server in: "[MongoDB] Đã lưu tài khoản (...) vào mục USES")
+ 13. Trả về 201 + user { id, name, email, phone, role, shopName,
+                         fleetSize, address }   (KHÔNG trả password)
+
+ [Trình duyệt - auth.js]
+ 14. Lỗi  -> showMessage(message từ server)
+ 15. Thành công -> saveUserSession(user) -> thông báo xanh
+               -> sau 1,1 giây chuyển sang index.html / owner.html
+
+---------------------------------------------------------------------
+4B.5. CHI TIẾT XỬ LÝ ĐĂNG NHẬP  (handleLoginSubmit)
+---------------------------------------------------------------------
+ [Trình duyệt - auth.js]
+  1. e.preventDefault(), chặn bấm 2 lần
+  2. Lấy identifier (email hoặc SĐT) và password
+  3. Thiếu -> "Vui lòng nhập đầy đủ Email/Số điện thoại và Mật khẩu!"
+  4. Nút chuyển thành "Đang xác thực thông tin..."
+  5. callAuthApi('/login', { identifier, password, role: vai trò đang chọn })
+
+ [Server - server.js : POST /api/auth/login]
+  6. Thiếu identifier/password -> 400
+  7. Tìm trong USES: email = identifier (chữ thường) HOẶC phone = identifier
+  8. Kết quả kiểm tra theo thứ tự:
+     ┌──────┬──────────────────────────┬───────────────────────────────┐
+     │ Mã   │ Trường hợp               │ Phản ứng ở trình duyệt        │
+     ├──────┼──────────────────────────┼───────────────────────────────┤
+     │ 404  │ Không có tài khoản       │ Báo lỗi, sau 1,6s tự chuyển   │
+     │      │ (needRegister: true)     │ sang tab Đăng ký              │
+     │ 403  │ Sai vai trò (vd: tài     │ Báo "chọn đúng vai trò ...    │
+     │      │ khoản owner chọn khách)  │ ở phía trên"                  │
+     │ 401  │ Sai mật khẩu             │ "Mật khẩu không chính xác"    │
+     │ 200  │ Đúng hết                 │ Lưu phiên + chuyển trang      │
+     └──────┴──────────────────────────┴───────────────────────────────┘
+  9. 200 trả về user (không có password)
+
+ [Trình duyệt - auth.js]
+ 10. saveUserSession(user)
+ 11. Sau 0,9 giây: owner -> owner.html ; customer -> index.html
+
+---------------------------------------------------------------------
+4B.6. HÀM callAuthApi - CƠ CHẾ GỬI & DỰ PHÒNG 3 LỚP
+---------------------------------------------------------------------
+  Lớp 1: Server + MongoDB chạy   -> lưu thật vào collection USES
+  Lớp 2: Server chạy, MongoDB tắt -> server lưu vào mảng memoryUsers
+                                    (database.js) - mất khi tắt server
+  Lớp 3: Server tắt               -> auth.js tự xử lý bằng
+                                    handleLocalFallback(), lưu vào
+                                    localStorage "motogo_users_db"
+                                    (chỉ có trên trình duyệt đó)
+
+  Cách gửi: fetch(base + endpoint, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify(payload),
+               signal: AbortController (hủy sau 5 giây) })
+  -> Địa chỉ nào trả về JSON thì dùng kết quả đó, lỗi thì thử địa chỉ kế.
+
+---------------------------------------------------------------------
+4B.7. DỮ LIỆU MẪU ĐƯỢC LƯU
+---------------------------------------------------------------------
+ a) Trong MongoDB (thue_xe_db -> USES), 1 document:
+    {
+      "_id": ObjectId("..."),
+      "name": "Ngọc Hiền",
+      "phone": "0888299588",
+      "email": "pnt9036@gmail.com",
+      "password": "123456",            <- đang lưu dạng chữ thường
+      "role": "owner",                 <- "customer" hoặc "owner"
+      "shopName": "Nhà xe Ngọc Hiền",  <- null nếu là customer
+      "fleetSize": "1-5",              <- null nếu là customer
+      "address": "Hà Nội",             <- null nếu là customer
+      "createdAt": "...", "updatedAt": "..."   <- tự sinh (timestamps)
+    }
+
+    Ràng buộc trong userSchema (database.js):
+      - phone, email : required + unique (không trùng)
+      - email        : tự chuyển chữ thường (lowercase)
+      - role         : chỉ nhận 'customer' hoặc 'owner'
+
+ b) Trong localStorage trình duyệt (phiên đăng nhập):
+    Key "motogo_user" và "currentUser" cùng chứa:
+    {"id":"...","name":"Ngọc Hiền","email":"pnt9036@gmail.com",
+     "phone":"0888299588","role":"owner","shopName":"...",
+     "fleetSize":"1-5","address":"Hà Nội"}
+    -> Xem: F12 -> Application -> Local Storage -> http://localhost:5000
+
+---------------------------------------------------------------------
+4B.8. ĐĂNG XUẤT
+---------------------------------------------------------------------
+ - index.html (script.js - checkUserLogin) : bấm "<Tên> (Đăng xuất)"
+     -> confirm -> xóa motogo_user + currentUser -> tải lại trang
+ - owner.html (owner.js) & dich-vu.html (dich-vu.js):
+     -> xóa motogo_user + currentUser -> về login.html / tải lại
+ - Đăng xuất KHÔNG xóa tài khoản trong MongoDB, chỉ xóa phiên trên trình duyệt.
+
+---------------------------------------------------------------------
+4B.9. HIỂN THỊ SAU KHI ĐĂNG NHẬP (index.html - checkUserLogin)
+---------------------------------------------------------------------
+ - Khách hàng : nút "Đăng nhập" được thay bằng
+                [Đơn của tôi (số đơn)]  [<Tên> (Đăng xuất)]
+ - Chủ xe     : thay bằng [Kênh Chủ Xe -> owner.html]  [<Tên> (Đăng xuất)]
+ - Chưa đăng nhập: giữ nguyên nút "Đăng nhập" -> login.html
+
+---------------------------------------------------------------------
+4B.10. KIỂM TRA / GỠ LỖI NHANH
+---------------------------------------------------------------------
+ - Xem tài khoản đã lưu  : http://localhost:5000/api/users (ẩn mật khẩu)
+ - Xem server + DB       : http://localhost:5000/api/health
+ - MongoDB Compass       : thue_xe_db -> USES
+ - Terminal server in ra : "[MongoDB] Đã lưu tài khoản ..." khi đăng ký
+                           "Đăng nhập thành công: <tên> (<role>)" khi đăng nhập
+ - Nếu đăng ký báo thành công nhưng không thấy trong USES
+   -> MongoDB chưa chạy, dữ liệu đang ở memoryUsers hoặc localStorage.
+
+ Hạn chế hiện tại:
+ - Mật khẩu lưu dạng chữ thường (chưa mã hóa bcrypt).
+ - Chưa có token (JWT); phiên chỉ dựa vào localStorage.
+ - owner.html chưa kiểm tra role = owner.
+
+
+=====================================================================
+PHẦN 5. CÁC TRANG KHÁC DÙNG PHIÊN ĐĂNG NHẬP NHƯ THẾ NÀO
+=====================================================================
+
+- js/script.js (index.html):
+    checkUserLogin() đọc localStorage "motogo_user"
+    -> Có: hiện tên người dùng + nút Đăng xuất + nút "Đơn của tôi"
+    -> Dùng phone/email của user để lấy đơn: GET /api/bookings?customerPhone=&customerEmail=
+    -> Đăng xuất: xóa motogo_user + currentUser
+
+- js/owner.js (owner.html):
+    initOwnerSession() đọc localStorage "motogo_user"
+    -> Không có phiên đăng nhập -> alert + chuyển về login.html
+       (lưu ý: hiện chưa kiểm tra role, khách hàng vẫn vào được owner.html)
+    -> Dùng email chủ xe (ownerEmail) để: gắn vào xe mới, lọc dịch vụ
+
+- js/dich-vu.js (dich-vu.html):
+    đọc localStorage "motogo_user" để hiển thị tên + nút Đăng xuất
+
+
+=====================================================================
+PHẦN 6. LUỒNG ĐẶT XE (TÓM TẮT)
+=====================================================================
+
+ index.html (script.js)
+   1. loadBikes()          -> GET /api/bikes           -> MongoDB "bikes"
+   2. Bấm "Đặt ngay"       -> mở modal đặt xe
+   3. loadModalServices()  -> GET /api/services?ownerEmail=... -> "services"
+   4. updateTotalPrice()   -> tính tiền = giá xe x số ngày + dịch vụ
+                              (chọn giao tận nơi -> hiện thông báo chuyển cọc)
+   5. Gửi đơn              -> POST /api/bookings       -> MongoDB "bookings"
+                              status = "pending"
+
+ server.js
+   - autoCancelExpiredBookings(): mỗi 30 giây, đơn "pending" quá 5 phút
+     -> tự đổi thành "cancelled"
+   - Khách hủy: PUT /api/bookings/:id/status  (chỉ khi pending & < 5 phút)
+
+ owner.html (owner.js)
+   - loadOwnerBookings()   -> GET /api/bookings
+   - Duyệt đơn             -> PUT /api/bookings/:id/status  status="approved"
+        + Giao tận nơi  -> hiện "Đang giao xe"
+        + Nhận tại cửa hàng -> hiện "Xe đã chuẩn bị xong"
+   - Hoàn tất              -> status="completed"
+
+
+=====================================================================
+PHẦN 7. CÁC BẢNG (COLLECTION) TRONG MONGODB - database.js
+=====================================================================
+
+ 1. USES      : name, phone, email, password, role(customer/owner),
+                shopName, fleetSize, address
+ 2. bikes     : id, name, category, price, status, image, specs, ownerEmail
+ 3. bookings  : bookingId, bikeId, bikeName, customerName, customerPhone,
+                customerEmail, pickupDate, returnDate, days, locationType,
+                totalPrice, status, selectedServices[], ownerEmail
+ 4. services  : title, description, price, icon, ownerEmail
+
+
+=====================================================================
+PHẦN 8. DANH SÁCH API (server.js)
+=====================================================================
+
+ Trang HTML:
+   GET  /                        -> index.html
+   GET  /login                   -> login.html
+   GET  /owner                   -> owner.html
+
+ Tài khoản:
+   POST /api/auth/register       -> Đăng ký (lưu vào USES)
+   POST /api/auth/login          -> Đăng nhập
+   GET  /api/users               -> Xem danh sách tài khoản (ẩn mật khẩu)
+
+ Xe máy:
+   GET  /api/bikes               -> Lấy danh sách xe
+   POST /api/bikes               -> Thêm xe
+   PUT  /api/bikes/:id/status    -> Đổi trạng thái xe
+
+ Đơn thuê:
+   GET  /api/bookings            -> Lấy đơn (lọc customerPhone/customerEmail/ownerEmail)
+   POST /api/bookings            -> Tạo đơn
+   PUT  /api/bookings/:id/status -> Duyệt / Hủy / Hoàn tất
+
+ Dịch vụ:
+   GET    /api/services          -> Lấy dịch vụ (?ownerEmail=)
+   POST   /api/services          -> Thêm
+   PUT    /api/services/:id      -> Sửa
+   DELETE /api/services/:id      -> Xóa
+
+ Hệ thống:
+   GET  /api/health              -> Kiểm tra server + MongoDB
+
+
+=====================================================================
+PHẦN 9. CÁCH CHẠY WEB
+=====================================================================
+
+ 1. Bật MongoDB (MongoDB Compass / service MongoDB) tại cổng 27017
+ 2. Mở terminal trong thư mục dự án:
+        npm install        (lần đầu)
+        node server.js
+ 3. Mở trình duyệt: http://localhost:5000
+ 4. Kiểm tra dữ liệu tài khoản: MongoDB Compass -> thue_xe_db -> USES
+
+=====================================================================
+

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="MotoGo - Nền tảng cho thuê xe máy tự lái trực tuyến uy tín, giá minh bạch, giao xe tận nơi chỉ sau 15 phút.">
+    <title>MotoGo - Thuê Xe Máy Trực Tuyến Uy Tín & Nhanh Chóng</title>
+
+    <link rel="stylesheet" href="./css/style.css">
+    <!-- JavaScript khởi chạy tối ưu ở cuối body -->
+    <script src="./js/script.js"></script>
+</head>
+
+<body>
+
+    <!-- 1. HEADER / NAVBAR -->
+    <header class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo" aria-label="MotoGo Trang chủ">
+                <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Moto<span>Go</span>
+            </a>
+
+            <nav class="nav-links" aria-label="Điều hướng chính">
+                <a href="#home" class="active">Trang chủ</a>
+                <a href="#bikes">Danh sách xe</a>
+                <a href="dich-vu.html">Dịch vụ</a>
+                <a href="#policy">Thủ tục thuê</a>
+                <a href="#contact">Liên hệ</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button type="button" class="btn btn-outline" id="btn-my-bookings" aria-label="Xem đơn thuê của tôi">
+                    <i class="fa-solid fa-receipt" aria-hidden="true"></i> Đơn của tôi <span class="badge"
+                        id="booking-count">0</span>
+                </button>
+                <a href="login.html" class="btn btn-primary" id="nav-login-btn">
+                    <i class="fa-solid fa-user" aria-hidden="true"></i> Đăng nhập
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content">
+
+        <!-- 2. HERO SECTION & TÌM KIẾM NHANH -->
+        <section class="hero" id="home" aria-labelledby="hero-title">
+            <div class="container hero-content">
+                <span class="hero-tag"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Giao xe tận nơi trong 15
+                    phút</span>
+                <h1 id="hero-title">Chinh Phục Mọi Cung Đường Theo Cách Của Bạn</h1>
+                <p>Hệ thống thuê xe máy trực tuyến uy tín, xe đời mới bảo dưỡng định kỳ, thủ tục nhanh gọn và minh bạch
+                    giá cả.</p>
+
+                <!-- Thanh lọc và tìm kiếm -->
+                <div class="search-box" role="search" aria-label="Tìm kiếm xe máy">
+                    <div class="search-input">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input type="text" id="search-keyword"
+                            placeholder="Tìm tên xe (VD: AirBlade, Exciter, Vision...)"
+                            aria-label="Nhập từ khóa tìm tên xe">
+                    </div>
+
+                    <div class="search-select">
+                        <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                        <select id="filter-category" aria-label="Lọc theo phân loại xe">
+                            <option value="all">Tất cả dòng xe</option>
+                            <option value="scooter">Xe tay ga</option>
+                            <option value="manual">Xe số</option>
+                            <option value="clutch">Xe côn tay / Phượt</option>
+                        </select>
+                    </div>
+
+                    <div class="search-select">
+                        <i class="fa-solid fa-arrow-up-wide-short" aria-hidden="true"></i>
+                        <select id="sort-price" aria-label="Sắp xếp theo giá thuê">
+                            <option value="default">Sắp xếp giá</option>
+                            <option value="asc">Giá: Thấp đến Cao</option>
+                            <option value="desc">Giá: Cao đến Thấp</option>
+                        </select>
+                    </div>
+
+                    <button type="button" class="btn btn-primary" id="btn-filter" aria-label="Bấm tìm xe ngay">
+                        <i class="fa-solid fa-search" aria-hidden="true"></i> Tìm xe ngay
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. DANH SÁCH XE (FLEET SECTION) -->
+        <section class="fleet-section container" id="bikes" aria-labelledby="fleet-heading">
+            <div class="section-header">
+                <div>
+                    <h2 id="fleet-heading">Đội Xe Sẵn Sàng Phục Vụ</h2>
+                    <p>Lựa chọn chiếc xe phù hợp nhất cho hành trình sắp tới của bạn</p>
+                </div>
+
+                <!-- Nút lọc nhanh bằng Tab -->
+                <div class="category-tabs" role="tablist" aria-label="Phân loại xe máy">
+                    <button type="button" class="tab-btn active" data-category="all" role="tab" aria-selected="true">Tất
+                        cả</button>
+                    <button type="button" class="tab-btn" data-category="scooter" role="tab" aria-selected="false">Xe
+                        Tay Ga</button>
+                    <button type="button" class="tab-btn" data-category="manual" role="tab" aria-selected="false">Xe
+                        Số</button>
+                    <button type="button" class="tab-btn" data-category="clutch" role="tab" aria-selected="false">Côn
+                        Tay</button>
+                </div>
+            </div>
+
+            <!-- Lưới hiển thị thẻ xe máy -->
+            <div class="bike-grid" id="bike-list" aria-live="polite"></div>
+        </section>
+
+        <!-- 4. THỦ TỤC THUÊ XE 3 BƯỚC -->
+        <section class="container" id="policy" aria-labelledby="policy-heading"
+            style="padding: 40px 20px; margin-top: 30px; border-top: 1px solid var(--border-color);">
+            <div class="section-header" style="margin-bottom: 24px;">
+                <div>
+                    <h2 id="policy-heading">Quy Trình Thuê Xe 3 Bước</h2>
+                    <p>Nhanh chóng, tiện lợi, nhận xe chỉ sau vài phút xác thực</p>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px;">
+                <article
+                    style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 24px;">
+                    <div style="font-size: 1.8rem; color: var(--accent-cyan); font-weight: 800; margin-bottom: 8px;">01
+                    </div>
+                    <h3 style="margin-bottom: 8px; font-size: 1.1rem;">Chọn mẫu xe yêu thích</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem;">Lựa chọn dòng xe tay ga, xe số hoặc xe
+                        côn tay phù hợp với chuyến đi của bạn.</p>
+                </article>
+
+                <article
+                    style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 24px;">
+                    <div style="font-size: 1.8rem; color: var(--royal-blue); font-weight: 800; margin-bottom: 8px;">02
+                    </div>
+                    <h3 style="margin-bottom: 8px; font-size: 1.1rem;">Đặt xe trực tuyến</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem;">Điền họ tên, số điện thoại, ngày
+                        nhận/trả và điểm giao xe trong 1 phút.</p>
+                </article>
+
+                <article
+                    style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 24px;">
+                    <div style="font-size: 1.8rem; color: var(--success); font-weight: 800; margin-bottom: 8px;">03
+                    </div>
+                    <h3 style="margin-bottom: 8px; font-size: 1.1rem;">Nhận xe tận nơi</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem;">Nhận xe tại khách sạn, sân bay hoặc cửa
+                        hàng kèm 2 mũ bảo hiểm và xăng đầy bình.</p>
+                </article>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 5. MODAL ĐẶT XE -->
+    <div class="modal-overlay" id="booking-modal" role="dialog" aria-modal="true" aria-labelledby="modal-booking-title">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="modal-booking-title"><i class="fa-solid fa-motorcycle" style="color: var(--accent-cyan);"
+                        aria-hidden="true"></i> Đặt Thuê Xe Trực Tuyến</h3>
+                <button type="button" class="btn-close" id="close-modal" aria-label="Đóng cửa sổ đặt xe">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <form id="booking-form" class="modal-body">
+                <div class="selected-bike-summary">
+                    <img src="" id="modal-bike-img" alt="Ảnh xe đã chọn" loading="lazy">
+                    <div>
+                        <h4 id="modal-bike-name">Tên xe</h4>
+                        <p class="modal-price"><span id="modal-bike-price">0</span>đ / ngày</p>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="customer-name">Họ và tên người thuê *</label>
+                        <input type="text" id="customer-name" required placeholder="Nhập họ và tên" autocomplete="name">
+                    </div>
+                    <div class="form-group">
+                        <label for="customer-phone">Số điện thoại *</label>
+                        <input type="tel" id="customer-phone" required placeholder="09xx xxx xxx" autocomplete="tel">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="pickup-date">Ngày nhận xe *</label>
+                        <input type="date" id="pickup-date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="return-date">Ngày trả xe *</label>
+                        <input type="date" id="return-date" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="pickup-location">Địa điểm nhận xe</label>
+                    <select id="pickup-location">
+                        <option value="store">Nhận tại cửa hàng (Miễn phí)</option>
+                        <option value="delivery">Giao xe tận nơi (+30.000đ)</option>
+                    </select>
+                </div>
+
+                <!-- Dịch vụ bổ sung từ chủ xe dạng Dropdown Select -->
+                <div class="form-group" id="extra-services-container">
+                    <label for="extra-service-select">
+                        <i class="fa-solid fa-bell-concierge" style="color:var(--accent-cyan);"></i> Dịch vụ tiện ích kèm theo
+                    </label>
+                    <select id="extra-service-select">
+                        <option value="" data-price="0">Không chọn dịch vụ thêm (Mặc định)</option>
+                    </select>
+                </div>
+
+                <!-- Dòng ghi chú chuyển khoản tiền cọc khi chọn giao xe tận nơi -->
+                <div id="deposit-notice" style="display:none; padding:10px 14px; background:rgba(37,99,235,0.12); border:1px dashed var(--royal-blue); border-radius:var(--radius-sm); margin-bottom:14px; font-size:0.86rem; color:var(--accent-cyan); line-height:1.5;">
+                    <i class="fa-solid fa-circle-info"></i> <strong>Lưu ý giao xe tận nơi:</strong> Quý khách vui lòng chuyển khoản trước tiền cọc (50.000đ hoặc tiền ship) theo hướng dẫn sau khi đặt để chủ xe lên lịch xuất phát giao xe.
+                </div>
+
+                <div class="price-calculation">
+                    <div class="calc-row">
+                        <span>Số ngày thuê:</span>
+                        <strong id="total-days">1 ngày</strong>
+                    </div>
+                    <div class="calc-row total-row">
+                        <span>Tổng thanh toán dự kiến:</span>
+                        <strong id="total-price">0đ</strong>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Xác Nhận Đặt Xe
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5.2 MODAL LỊCH SỬ THUÊ XE CỦA BẠN (ĐƠN CỦA TÔI) -->
+    <div class="modal-overlay" id="my-bookings-modal" role="dialog" aria-modal="true" aria-labelledby="my-bookings-title">
+        <div class="modal-box" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 id="my-bookings-title" style="display:flex; align-items:center; gap:8px;">
+                    <i class="fa-solid fa-receipt" style="color: var(--royal-blue);"></i> Lịch Sử Thuê Xe Của Bạn
+                </h3>
+                <button type="button" class="btn-close" id="close-my-bookings-modal" aria-label="Đóng bảng đơn hàng">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body" style="padding: 16px 20px 24px;">
+                <div id="my-bookings-list" style="display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto;">
+                    <!-- Rendered by js/script.js -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. FOOTER -->
+    <footer class="footer" id="contact">
+        <div class="container footer-content">
+            <div class="footer-col">
+                <a href="index.html" class="logo"><i class="fa-solid fa-motorcycle" aria-hidden="true"></i>
+                    Moto<span>Go</span></a>
+                <p>Dịch vụ cho thuê xe máy tự lái chuyên nghiệp, hỗ trợ 24/7 trên mọi hành trình.</p>
+            </div>
+            <div class="footer-col">
+                <h4>Thủ tục cần chuẩn bị</h4>
+                <ul>
+                    <li>CCCD gắn chip hoặc Hộ chiếu</li>
+                    <li>Bằng lái xe máy hợp lệ (A1/A2)</li>
+                    <li>Thanh toán linh hoạt khi nhận xe</li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Liên hệ hỗ trợ</h4>
+                <ul>
+                    <li><i class="fa-solid fa-phone" aria-hidden="true"></i> Hotline: 0905 123 456</li>
+                    <li><i class="fa-solid fa-clock" aria-hidden="true"></i> Giờ làm việc: 06:30 - 22:00</li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 MotoGo. All rights reserved.</p>
+        </div>
+    </footer>
+
+</body>
+
+</html>
